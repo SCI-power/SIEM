@@ -1,63 +1,42 @@
-# SIEM — Spatial immune effector mapping
+# SIEM study analyses
 
-SIEM selects tissue regions for paired sampling on haematoxylin and eosin (H&E) sections. Each sampling mode selects five sites on the same 500 µm grid. The offline viewer and local analysis application serve different purposes.
+**Digital pathology guides paired sampling of contrasting immune effector profiles in lung cancer**
 
-[中文使用说明](README.zh-CN.md) · [Data sources and terms](THIRD_PARTY.md)
+This repository accompanies the eight main figures and 18 supplementary figures. It contains 356 source files and 37 supporting files, including dependency lists, scoring definitions, cohort and fold metadata, and protocols referenced by the scripts. The files are grouped into 73 analytical modules.
 
-## Explore the 39 study sections
+[Panel index (CSV)](Figure_to_Script_Index.csv) · [Main figure 8](Figure_8/README.md) · [Supplementary figures](Supplementary_Figures/README.md) · [Third-party resources](THIRD_PARTY.md)
 
-Download or clone the complete repository. Open **SIEM.html** in a recent version of Chrome or Edge. Keep the **viewer** folder beside the page. Browsing the study sections requires no installation, server or internet connection.
+## Methods and software
 
-The viewer opens on P18. In **Diversity**, select D1 or D5 and use **Compare sites** to inspect the tissue. Choose **Reveal measured RNA** to see the available measurements and review the nominated pair. Switch to **PureTarget** to inspect the second plan. D5 and T2 identify the same location.
+[Software_and_Methods.md](Software_and_Methods.md) identifies method papers, external resources, analysis-specific software versions and the relevant scripts. Both the TCGA tile workflow and SIEM used Phikon-v2. See [Inputs and paths](PATHS.md) for the external data layout and [the Chinese guide](README.zh-CN.md) for per-figure entry points.
 
-| Mode | Selection rule |
-| --- | --- |
-| Diversity | Balances predicted state, tissue coverage, morphology and spatial dispersion using maximal marginal relevance. |
-| PureTarget | Alternates low- and high-effector targets at high Tex7, allocating three sites to state III and two to state II. |
+## Find the code for a panel
 
-Eff9 and Tex7 predictions are within-section percentile ranks. Image predictions, selection targets and measured RNA states are distinct. Capturing both states in the five sites does not establish that the nominated pair is confirmed.
+1. Open [Figure_to_Script_Index.xlsx](Figure_to_Script_Index.xlsx) from the repository root.
+2. Select a figure in **Figures** or filter **Panels** by panel ID. For example, F8I denotes Figure 8, panel I. S18E denotes Supplementary Figure 18, panel E.
+3. Use the A identifiers in **Modules** to find the required inputs. In **Module files**, filter by the same A identifier to obtain all relevant scripts. C identifiers refer to unique files in **File inventory**. Paths are relative to the repository root.
 
-The three local data files correspond to GSE307534 (25 sections), E-MTAB-13530 (12) and Zenodo 16945965 (2). The reference catalogue also contains identifiers and image scales used for model routing. It does not determine which sections appear in the viewer.
+`Figure_to_Script_Index.csv` provides the same mapping in a single filterable table. A shared script appears under each panel and module that uses it. A panel can represent several analytical steps, and a schematic can refer to more than one analysis. The identifiers serve as lookups and do not define the order of execution.
 
-## Analyse a local image
+## Examples
 
-Use Python 3.12 with Tk on Windows. Install the application dependencies and prepare an environment for the encoder. From PowerShell in the repository root:
+| Question | Modules | Files to inspect |
+|---|---|---|
+| How were spatial domains assigned in ACTS-30 section S1? | A38 | C201–C205 cover input preparation, NicheCompass, domain annotation and neighbourhood analysis. |
+| How were clone size and pathological response compared? | A54 | C264–C267 contain the cell and clone analyses, response comparisons and resampling. |
+| How did the two SIEM modes choose five sites? | A65, A72 | C334 implements diversity-guided selection. C335 implements PureTarget inference and selection. C387–C389 define, fit and evaluate the targeted strategy. |
+| How were pairs confirmed and thresholds transferred? | A70, A73 | C367 and C369 apply RNA criteria. C391–C393 cover pooled transfer and sensitivity to recalibration. |
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-python -m venv .encoder
-.\.encoder\Scripts\python.exe -m pip install -r requirements-deep.txt
-$env:SIEM_PHIKON_PYTHON = (Resolve-Path .\.encoder\Scripts\python.exe).Path
-$env:SIEM_PHIKON_MODEL = (Resolve-Path .\weights\phikon-v2).Path
-.\SIEM.cmd
-```
+For SIEM, `SIEM` or `Diversity` denotes diversity-guided sampling in the analysis records. `PureTarget` denotes immune state-targeted sampling, and `HE_diversity` denotes the morphology-only comparator. Some original routines evaluate several strategies together. The manuscript and Supplementary Data 1 specify which comparisons are reported. The two additional lung adenocarcinoma series were inspected during development and support an exploratory technical transfer analysis.
 
-Before setting the model path, obtain the [specified Phikon-v2 snapshot](https://huggingface.co/owkin/phikon-v2/tree/2ae989a9c40cffaa27f0a6cb29cc94d1d6f9a5fd) under the provider's terms. Set the path to the directory containing the original **model.safetensors**, **config.json** and **preprocessor_config.json**. You can use a directory outside the repository. The program also recognises the pinned snapshot in the standard Hugging Face cache. No encoder weights are downloaded automatically. Select the PyTorch build for your hardware when installing the encoder environment.
+## Inputs and execution
 
-**SIEM.cmd** launches the desktop form in Chinese. **载入示例** loads the supplied P3 section. **开始选区** runs both strategies. The initial mode chooses the default export. The report is in English. New images produce image-based estimates only.
+The repository is organised by figure. The individual analyses use Python, R and, for selected operations, C++ source and include files. Package-specific dependency lists are under `Environment/requirements`. Machine-specific directories have been replaced with project-relative paths and environment settings. Start in the repository root and review the module inputs and outputs before execution. An entry labelled **Analysis excerpt** contains the calculation from a larger script and may require objects created upstream.
 
-### Command line
+Study accessions are listed in the manuscript under Data availability. Whole-slide images, count matrices, intermediate objects, feature caches and trained weights are external to this archive. Some steps require the original processing environment or earlier derived inputs. The accompanying source data workbook (Supplementary Data 1) provides figure-level numerical records. The archive does not include a standalone application or a single command to regenerate the manuscript.
 
-The output directory must already exist. These commands use the same environment variables as the desktop form.
+The SIEM feature extractor uses separately obtained Phikon-v2 weights. The S2-grid comparison calls the p4, p5 and rectangular p6 single-section modules of [S2-omics](https://github.com/ddb-qiwang/S2Omics/tree/8b0146a0672edae73395a10f9b77072be4e3e90b). Access to third-party data, software and weights is subject to the respective providers’ terms.
 
-```powershell
-New-Item -ItemType Directory -Force -Path .\outputs
-.\.venv\Scripts\python.exe app/app.py app/example/GSM9226173.png --output outputs --mode diversity
-```
+## Original directory names
 
-For a new image, provide its true micrometres per pixel with `--mpp` unless the image supplies a supported physical scale. Use `--roi X0 Y0 X1 Y1` for an optional rectangular region in original pixels. The second mode is `--mode targeted`. Do not use identifiable images or commit local reports and working files.
-
-### Output
-
-Each run creates a new directory. **report.html** is self-contained. **SIEM.csv**, **PureTarget.csv** and the corresponding GeoJSON files describe both plans. **selected.csv** and **selected.geojson** follow the initial mode. **all_blocks.csv** and **run.json** contain candidate scores and run settings. Coordinates use level-0 image pixels, measured from the upper left, with exclusive right and bottom edges.
-
-## Model files and checks
-
-The P3 parameters and fitted PureTarget model are included. The 24 PureTarget source matrices are stored as individual lossless NumPy archives. The loader reconstructs the original support matrix in memory and verifies the original checksum before inference. Keep all files under **app/model_pt** together. The four-state classification and sampling rules are unchanged.
-
-Use `python verify.py` to check the files and viewer data with the Python standard library. This integrity check does not run the image encoder.
-
-For the analysis scripts that expect a single **support.npy**, run `python export_model.py outputs/model_pt` with NumPy installed and a new destination directory. The export checks the original model hashes. This step is optional for the application.
-
-For research use. Review the [third-party terms](THIRD_PARTY.md), including the non-commercial conditions applicable to Phikon-v2 and covered results, before using or sharing these materials.
+The source tree groups the scripts by figure and retains Chinese module names and comments. The English workbook gives the purpose and input requirements of each module. `README.zh-CN.md`, the directory guides and `Data_and_Code_Index.xlsx` preserve the original Chinese documentation. The prefixes M, P, CT and HX identify the manuscript project, upstream spatial analyses, CT processing and histology feature engineering, respectively. `Packages` contains source files extracted from earlier analysis archives. Earlier figure numbers in source names reflect development stages. Use the English workbook for the manuscript figure numbering.
