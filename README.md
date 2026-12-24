@@ -1,64 +1,63 @@
-# Metabolic imaging and spatial transcriptomics link macrophages and endothelium to vascular invasion in lung adenocarcinoma
+# SIEM — Spatial immune effector mapping
 
-## Analysis source code
+SIEM selects tissue regions for paired sampling on haematoxylin and eosin (H&E) sections. Each sampling mode selects five sites on the same 500 µm grid. The offline viewer and local analysis application serve different purposes.
 
-This package contains the Python and R workflows underlying the study. It includes fixed model parameters, gene sets, input specifications and the aggregate inputs needed for selected analyses. The interactive application and manuscript figures are separate submission items. Obtain source data from the repositories listed in the manuscript and module guides.
+[中文使用说明](README.zh-CN.md) · [Data sources and terms](THIRD_PARTY.md)
 
-## Start with the supplied inputs
+## Explore the 39 study sections
 
-Use Python 3.12 for the following examples. Extract the archive, change into `Analysis_code` and use a fresh virtual environment. Keep the directory structure intact. The four commands below install the core Python dependencies and run three analyses that require no patient records.
+Download or clone the complete repository. Open **SIEM.html** in a recent version of Chrome or Edge. Keep the **viewer** folder beside the page. Browsing the study sections requires no installation, server or internet connection.
 
-```sh
-python -m pip install -r requirements.txt
-python -B acrin_habitats/marginal.py
-python -B interface_checks/regional_fit.py ../regional_estimates.csv
-python -B ligand_network/network.py --out ../network_estimates
+The viewer opens on P18. In **Diversity**, select D1 or D5 and use **Compare sites** to inspect the tissue. Choose **Reveal measured RNA** to see the available measurements and review the nominated pair. Switch to **PureTarget** to inspect the second plan. D5 and T2 identify the same location.
+
+| Mode | Selection rule |
+| --- | --- |
+| Diversity | Balances predicted state, tissue coverage, morphology and spatial dispersion using maximal marginal relevance. |
+| PureTarget | Alternates low- and high-effector targets at high Tex7, allocating three sites to state III and two to state II. |
+
+Eff9 and Tex7 predictions are within-section percentile ranks. Image predictions, selection targets and measured RNA states are distinct. Capturing both states in the five sites does not establish that the nominated pair is confirmed.
+
+The three local data files correspond to GSE307534 (25 sections), E-MTAB-13530 (12) and Zenodo 16945965 (2). The reference catalogue also contains identifiers and image scales used for model routing. It does not determine which sections appear in the viewer.
+
+## Analyse a local image
+
+Use Python 3.12 with Tk on Windows. Install the application dependencies and prepare an environment for the encoder. From PowerShell in the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+python -m venv .encoder
+.\.encoder\Scripts\python.exe -m pip install -r requirements-deep.txt
+$env:SIEM_PHIKON_PYTHON = (Resolve-Path .\.encoder\Scripts\python.exe).Path
+$env:SIEM_PHIKON_MODEL = (Resolve-Path .\weights\phikon-v2).Path
+.\SIEM.cmd
 ```
 
-These examples compute marginal sign tests from scan summaries, regional regressions from residual cross-products and ligand–receptor support from expression and co-occurrence tables. The first writes to the console. Choose a new file and a new directory for the other two.
+Before setting the model path, obtain the [specified Phikon-v2 snapshot](https://huggingface.co/owkin/phikon-v2/tree/2ae989a9c40cffaa27f0a6cb29cc94d1d6f9a5fd) under the provider's terms. Set the path to the directory containing the original **model.safetensors**, **config.json** and **preprocessor_config.json**. You can use a directory outside the repository. The program also recognises the pinned snapshot in the standard Hugging Face cache. No encoder weights are downloaded automatically. Select the PyTorch build for your hardware when installing the encoder environment.
 
-## Reproduce the clinical comparisons
+**SIEM.cmd** launches the desktop form in Chinese. **载入示例** loads the supplied P3 section. **开始选区** runs both strategies. The initial mode chooses the default export. The report is in English. New images produce image-based estimates only.
 
-Download the two original PLOS ONE workbooks listed in [CLINICAL.md](CLINICAL.md) to `../inputs`. Preserve their original formats. From this directory, run the commands below with a new output path for each analysis.
+### Command line
 
-```sh
-python -B verify.py --inputs ../inputs
-python -B clinical.py flow --inputs ../inputs --out ../flow
-python -B clinical.py association --inputs ../inputs --out ../associations
-python -B clinical_reference/fixed_models.py --inputs ../inputs
-python -B clinical.py transfer --inputs ../inputs --out ../transfer
-python -B increments.py --inputs ../inputs --out ../increments
+The output directory must already exist. These commands use the same environment variables as the desktop form.
+
+```powershell
+New-Item -ItemType Directory -Force -Path .\outputs
+.\.venv\Scripts\python.exe app/app.py app/example/GSM9226173.png --output outputs --mode diversity
 ```
 
-The fixed-model script compares fitted and archived coefficients and computes transfer estimates. The transfer and increment analyses perform resampling and require more time. For the full set of internal comparisons and sensitivity analyses, see [the clinical workflow](CLINICAL.md) and [the model definitions](clinical_reference/README.md).
+For a new image, provide its true micrometres per pixel with `--mpp` unless the image supplies a supported physical scale. Use `--roi X0 Y0 X1 Y1` for an optional rectangular region in original pixels. The second mode is `--mode targeted`. Do not use identifiable images or commit local reports and working files.
 
-**Supplementary Fig. 2f.** The standalone software package contains the built-in synthetic examples for the workflow illustration. Its simulated records play no role in the cohort analyses.
+### Output
 
-**Figure 7g.** The two models transferred to Osaka used age group, sex and smoking history, with SUVmax added to the second model. Both used coefficients fitted in 150 Kansai patients. They were evaluated in 221 Osaka patients. Kansai recorded vascular invasion and Osaka recorded venous invasion. CT solid diameter enters a separate comparison in the same 106 Kansai patients. MP2 and EC20 were analysed in the tissue series and are absent from all six clinical equations.
+Each run creates a new directory. **report.html** is self-contained. **SIEM.csv**, **PureTarget.csv** and the corresponding GeoJSON files describe both plans. **selected.csv** and **selected.geojson** follow the initial mode. **all_blocks.csv** and **run.json** contain candidate scores and run settings. Coordinates use level-0 image pixels, measured from the upper left, with exclusive right and bottom edges.
 
-## Find an analysis
+## Model files and checks
 
-The table lists the starting material and the main analyses for each figure. Read the module guide before running a script. Unless noted otherwise, module commands run from the corresponding directory. Inputs named in the examples are placeholders for local copies of the required data.
+The P3 parameters and fitted PureTarget model are included. The 24 PureTarget source matrices are stored as individual lossless NumPy archives. The loader reconstructs the original support matrix in memory and verifies the original checksum before inference. Keep all files under **app/model_pt** together. The four-state classification and sampling rules are unchanged.
 
-| Paper location | Starting material | Analysis and instructions |
-| --- | --- | --- |
-| Fig. 1b–d, Fig. 7g, Supplementary Figs. 1 and 2a–e, Supplementary Table 1 | PLOS workbooks | [Clinical models and transfer](CLINICAL.md) |
-| Fig. 1e–g, Supplementary Fig. 4, Supplementary Table 2 | NSCLC-Radiogenomics PET/CT, reviewed lesion selection and GSE103584 | [Image preparation](pet_rna/PREPARATION.md), [component selection](pet_rna/COMPONENTS.md), [PET–RNA analyses](pet_rna/README.md) |
-| Supplementary Fig. 3 | ACRIN 6668 scans or matched measurements | [Habitat projection and marginal tests](acrin_habitats/README.md), [longitudinal uptake](pet_rna/README.md) |
-| Figs. 2 and 4, Supplementary Figs. 5–6, 8 and 9, Supplementary Table 3 | Annotated GSE148071 and LuCaS+ expression data | [State labels and sampling](annotation_helpers/README.md), [programme discovery](cell_spatial/README.md), [cell and nucleus analyses](cell_programmes/README.md) |
-| Supplementary Figs. 7 and 9a,b | Aligned myeloid matrices and cell labels | [Trajectory and ligand analyses](trajectory/README.md) |
-| Fig. 3 and Supplementary Fig. 8 | GSE273378, deconvolution outputs or population-level coefficients | [C-SIDE and enrichment](enrichment/CSIDE_README.md), [local metabolism](spatial_metabolism/README.md) |
-| Supplementary Fig. 10 | GSE103584 and a nine-lineage reference, or regional summaries | [Bulk expression](ligand_network/bulk/README.md), [ligand networks](ligand_network/README.md) |
-| Figs. 5–6, Supplementary Figs. 11–15, Supplementary Table 4 | GSE273378, HTAN-LUAD, CosMx GSE346380 or regional cross-products | [Contacts](cell_spatial/CONTACTS.md), [spatial models](cell_spatial/README.md), [proximity](spatial_metabolism/README.md), [interfaces](interface_checks/README.md), [regional refits](interface_checks/REGIONAL.md) |
-| Fig. 7a–f, Supplementary Figs. 16–18, Supplementary Table 5 | GSE273377, GSE298714, GSE13213 and annotation files | [Tissue and recurrence analyses](tissue/README.md), [paired agreement](tissue/PAIRED.md) |
+Use `python verify.py` to check the files and viewer data with the Python standard library. This integrity check does not run the image encoder.
 
-For Table 1, use the PET–RNA estimates and the specimen-specific contrasts from the tissue workflow. The cohorts are separate. The scripts produce numerical outputs for the figures and tables. The presentation of those outputs is outside this package.
+For the analysis scripts that expect a single **support.npy**, run `python export_model.py outputs/model_pt` with NumPy installed and a new destination directory. The export checks the original model hashes. This step is optional for the application.
 
-## Environments and data access
-
-- The root [requirements.txt](requirements.txt) covers the clinical analyses and the three examples above. Other workflows have module-specific dependencies. Keep the image conversion, optional cNMF fit and original prototype training environments separate where indicated.
-- The principal R environment used R 4.3.2. The bulk deconvolution workflow used R 4.4.3. See [Environment guide](ENVIRONMENTS.md) for the R packages and additional Python environments.
-- Run Python with assertions enabled. On Windows, if R cannot create its session directory, set `TMPDIR`, `TEMP` and `TMP` to an existing writable temporary directory with no spaces for that session.
-- Obtain source files under the terms of their repositories. [Clinical inputs](input_files.csv) and [tissue inputs](tissue/inputs.json) include file identifiers and checksums. Gene background files, aggregate tables and model parameters are read by the analyses. They do not contain raw patient records.
-- Image-based analyses require reviewed masks and lesion selection. Spatial and cell-level workflows require the stated annotation, coordinate, reference or expression inputs. An analysis starting with fixed parameters or aggregate inputs reproduces that stage only. The full raw imaging and spatial processing pipelines require additional local material described in the module guides.
-- Keep individual-level inputs and intermediate files in a controlled location outside the package. Do not combine patient or specimen identifiers across independent cohorts.
+For research use. Review the [third-party terms](THIRD_PARTY.md), including the non-commercial conditions applicable to Phikon-v2 and covered results, before using or sharing these materials.
